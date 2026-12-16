@@ -1,0 +1,819 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'asaahamadi747@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidStudentProfile(data) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'country',
+        'role',
+        'learningTrack',
+        'level',
+        'swahiliProgress',
+        'englishProgress',
+        'completedLessonsCount',
+        'quizScore',
+        'certificateEarned',
+        'discoverable',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'photoDataUrl',
+        'country',
+        'bio',
+        'role',
+        'learningTrack',
+        'level',
+        'swahiliProgress',
+        'englishProgress',
+        'completedLessonsCount',
+        'quizScore',
+        'certificateEarned',
+        'discoverable',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && isStr(data.displayName, 1, 80)
+      && (!('photoDataUrl' in data) || isStr(data.photoDataUrl, 0, 180000))
+      && isStr(data.country, 1, 80)
+      && (!('bio' in data) || isStr(data.bio, 0, 400))
+      && data.role in ['student', 'teacher']
+      && data.learningTrack in ['Swahili', 'English', 'Both']
+      && data.level in ['Complete Beginner', 'Beginner', 'Intermediate', 'Advanced']
+      && data.swahiliProgress is number && data.swahiliProgress >= 0 && data.swahiliProgress <= 100
+      && data.englishProgress is number && data.englishProgress >= 0 && data.englishProgress <= 100
+      && data.completedLessonsCount is number && data.completedLessonsCount >= 0 && data.completedLessonsCount <= 10000
+      && data.quizScore is number && data.quizScore >= 0 && data.quizScore <= 100
+      && data.certificateEarned is bool
+      && data.discoverable is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'privateGoalNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStr(data.email, 3, 160)
+        && (!('privateGoalNote' in data) || isStr(data.privateGoalNote, 0, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatRoom(data) {
+      return data.keys().hasAll([
+        'title',
+        'chatType',
+        'languageFocus',
+        'createdBy',
+        'memberUids',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title',
+        'chatType',
+        'languageFocus',
+        'createdBy',
+        'memberUids',
+        'lastMessagePreview',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isStr(data.title, 1, 100)
+      && data.chatType in ['direct', 'group']
+      && data.languageFocus in ['Swahili', 'English', 'Both']
+      && isValidId(data.createdBy)
+      && data.memberUids is list
+      && data.memberUids.size() >= 1
+      && data.memberUids.size() <= 20
+      && isValidId(data.memberUids[0])
+      && (!('lastMessagePreview' in data) || isStr(data.lastMessagePreview, 0, 160))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMember(data) {
+      return data.keys().hasAll(['uid', 'chatId', 'displayName', 'country', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'chatId', 'displayName', 'country', 'role', 'joinedAt'])
+        && isValidId(data.uid)
+        && isValidId(data.chatId)
+        && isStr(data.displayName, 1, 80)
+        && isStr(data.country, 1, 80)
+        && data.role in ['creator', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'messageType', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'messageType', 'text', 'mediaDataUrl', 'createdAt'])
+        && isValidId(data.senderId)
+        && isStr(data.senderName, 1, 80)
+        && data.messageType in ['text', 'image', 'voice']
+        && isStr(data.text, 0, 1500)
+        && (!('mediaDataUrl' in data) || isStr(data.mediaDataUrl, 0, 220000))
+        && (data.messageType != 'text' || data.text.size() >= 1)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCallRoom(data) {
+      return data.keys().hasAll([
+        'callerId',
+        'callerName',
+        'calleeId',
+        'calleeName',
+        'callMode',
+        'status',
+        'allowedUids',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'callerId',
+        'callerName',
+        'calleeId',
+        'calleeName',
+        'callMode',
+        'status',
+        'allowedUids',
+        'offerSdp',
+        'answerSdp',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.callerId)
+      && isStr(data.callerName, 1, 80)
+      && isValidId(data.calleeId)
+      && isStr(data.calleeName, 1, 80)
+      && data.callMode in ['voice', 'video', 'lesson']
+      && data.status in ['ringing', 'active', 'ended']
+      && data.allowedUids is list
+      && data.allowedUids.size() >= 1
+      && data.allowedUids.size() <= 10
+      && isValidId(data.allowedUids[0])
+      && (!('offerSdp' in data) || isStr(data.offerSdp, 0, 30000))
+      && (!('answerSdp' in data) || isStr(data.answerSdp, 0, 30000))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidIceCandidate(data) {
+      return data.keys().hasAll(['senderId', 'candidateJson', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'candidateJson', 'createdAt'])
+        && isValidId(data.senderId)
+        && isStr(data.candidateJson, 2, 2000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLibraryBook(data) {
+      return data.keys().hasAll([
+        'title',
+        'subtitle',
+        'genre',
+        'language',
+        'level',
+        'author',
+        'summary',
+        'bodyText',
+        'published',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title',
+        'subtitle',
+        'genre',
+        'language',
+        'level',
+        'author',
+        'summary',
+        'bodyText',
+        'published',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isStr(data.title, 1, 120)
+      && isStr(data.subtitle, 1, 160)
+      && isStr(data.genre, 1, 60)
+      && data.language in ['Swahili', 'English', 'Bilingual']
+      && data.level in ['Beginner', 'Intermediate', 'Advanced', 'All Levels']
+      && isStr(data.author, 1, 80)
+      && isStr(data.summary, 1, 600)
+      && isStr(data.bodyText, 1, 12000)
+      && data.published is bool
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidVideoLesson(data) {
+      return data.keys().hasAll([
+        'title',
+        'category',
+        'language',
+        'level',
+        'duration',
+        'instructor',
+        'summary',
+        'speakingExercise',
+        'published',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title',
+        'category',
+        'language',
+        'level',
+        'duration',
+        'instructor',
+        'videoUrl',
+        'summary',
+        'speakingExercise',
+        'published',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isStr(data.title, 1, 140)
+      && isStr(data.category, 1, 80)
+      && data.language in ['Swahili', 'English', 'Bilingual']
+      && data.level in ['Beginner', 'Intermediate', 'Advanced']
+      && isStr(data.duration, 1, 20)
+      && isStr(data.instructor, 1, 80)
+      && (!('videoUrl' in data) || isStr(data.videoUrl, 0, 500))
+      && isStr(data.summary, 1, 600)
+      && isStr(data.speakingExercise, 1, 400)
+      && data.published is bool
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOnlineClass(data) {
+      return data.keys().hasAll([
+        'title',
+        'teacherName',
+        'language',
+        'level',
+        'scheduleLabel',
+        'platform',
+        'published',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title',
+        'teacherName',
+        'language',
+        'level',
+        'scheduleLabel',
+        'platform',
+        'published',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isStr(data.title, 1, 120)
+      && isStr(data.teacherName, 1, 80)
+      && data.language in ['Swahili', 'English', 'Both']
+      && isStr(data.level, 1, 50)
+      && isStr(data.scheduleLabel, 1, 120)
+      && isStr(data.platform, 1, 60)
+      && data.published is bool
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'published', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['title', 'body', 'published', 'createdBy', 'createdAt'])
+        && isStr(data.title, 1, 120)
+        && isStr(data.body, 1, 1000)
+        && data.published is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll([
+        'studentId',
+        'studentName',
+        'subject',
+        'message',
+        'status',
+        'adminReply',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'studentId',
+        'studentName',
+        'subject',
+        'message',
+        'status',
+        'adminReply',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.studentId)
+      && isStr(data.studentName, 1, 80)
+      && isStr(data.subject, 1, 120)
+      && isStr(data.message, 1, 1200)
+      && data.status in ['open', 'answered']
+      && isStr(data.adminReply, 0, 1200)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Relational Helper Functions (Master Gates)
+    // ---------------------------------------------------------
+    function isChatMember(chatId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid));
+    }
+
+    function isCallParticipant(roomId) {
+      return isSignedIn() && (
+        request.auth.uid in get(/databases/$(database)/documents/callRooms/$(roomId)).data.allowedUids ||
+        get(/databases/$(database)/documents/callRooms/$(roomId)).data.callMode == 'lesson'
+      );
+    }
+
+    // ---------------------------------------------------------
+    // Collection Match Blocks
+    // ---------------------------------------------------------
+
+    // 1. Admin Roster (Strictly isolated)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isAdmin() && isValidStudentPrivate(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidStudentPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Public Student & Teacher Profiles (Zero PII)
+    match /studentProfiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (
+        existing().discoverable == true || isOwner(userId) || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.discoverable == true || resource.data.uid == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidStudentProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ((isOwner(userId) && incoming().role == 'student') || isAdmin());
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidStudentProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'photoDataUrl',
+              'country',
+              'bio',
+              'learningTrack',
+              'level',
+              'swahiliProgress',
+              'englishProgress',
+              'completedLessonsCount',
+              'quizScore',
+              'certificateEarned',
+              'discoverable',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 3. Isolated Private Student PII (Email & private goal notes)
+    match /studentPrivate/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidStudentPrivate(incoming())
+        && incoming().uid == userId
+        && (isOwner(userId) || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidStudentPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'email',
+              'privateGoalNote',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 4. Real-Time Chat Rooms (1:1 & Practice Groups)
+    match /chats/{chatId} {
+      allow get: if isValidId(chatId) && isSignedIn() && (
+        request.auth.uid in existing().memberUids || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.memberUids || isAdmin()
+      );
+      allow create: if isValidId(chatId)
+        && isVerifiedUser()
+        && isValidChatRoom(incoming())
+        && incoming().createdBy == request.auth.uid
+        && request.auth.uid in incoming().memberUids
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/chats/$(chatId)/members/$(request.auth.uid));
+      allow update: if isValidId(chatId)
+        && isVerifiedUser()
+        && isValidChatRoom(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().chatType == existing().chatType
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            request.auth.uid in existing().memberUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'updatedAt'])
+          ) ||
+          (
+            request.auth.uid in existing().memberUids
+            && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'title', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(chatId) && isVerifiedUser() && (
+        existing().createdBy == request.auth.uid || isAdmin()
+      );
+
+      // 5. Chat Members Subcollection (Master Gate)
+      match /members/{memberUid} {
+        allow get: if isValidId(chatId) && isValidId(memberUid) && isSignedIn() && (
+          isOwner(memberUid) || isChatMember(chatId) || isAdmin()
+        );
+        allow list: if isValidId(chatId) && isSignedIn() && (
+          isChatMember(chatId) || isAdmin()
+        );
+        allow create: if isValidId(chatId)
+          && isValidId(memberUid)
+          && isVerifiedUser()
+          && isValidChatMember(incoming())
+          && incoming().uid == memberUid
+          && incoming().chatId == chatId
+          && incoming().joinedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              existsAfter(/databases/$(database)/documents/chats/$(chatId))
+              && getAfter(/databases/$(database)/documents/chats/$(chatId)).data.createdBy == request.auth.uid
+              && memberUid in getAfter(/databases/$(database)/documents/chats/$(chatId)).data.memberUids
+            ) ||
+            (
+              isChatMember(chatId)
+              && memberUid in getAfter(/databases/$(database)/documents/chats/$(chatId)).data.memberUids
+            )
+          );
+        allow update: if false;
+        allow delete: if isValidId(chatId) && isValidId(memberUid) && isVerifiedUser() && (
+          isAdmin() ||
+          isOwner(memberUid) ||
+          get(/databases/$(database)/documents/chats/$(chatId)).data.createdBy == request.auth.uid
+        );
+      }
+
+      // 6. Chat Messages (Text, Compressed Photos, Voice Notes)
+      match /messages/{messageId} {
+        allow get: if isValidId(chatId) && isValidId(messageId) && isSignedIn() && (
+          isChatMember(chatId) || isAdmin()
+        );
+        allow list: if isValidId(chatId) && isSignedIn() && (
+          isChatMember(chatId) || isAdmin()
+        );
+        allow create: if isValidId(chatId)
+          && isValidId(messageId)
+          && isVerifiedUser()
+          && isValidChatMessage(incoming())
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && (isChatMember(chatId) || isAdmin());
+        allow update: if false;
+        allow delete: if isValidId(chatId) && isValidId(messageId) && isVerifiedUser() && (
+          existing().senderId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    // 7. WebRTC Voice, Video & Teacher Lesson Call Rooms
+    match /callRooms/{roomId} {
+      allow get: if isValidId(roomId) && isSignedIn() && (
+        request.auth.uid in existing().allowedUids ||
+        existing().callMode == 'lesson' ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.allowedUids ||
+        resource.data.callMode == 'lesson' ||
+        isAdmin()
+      );
+      allow create: if isValidId(roomId)
+        && isVerifiedUser()
+        && isValidCallRoom(incoming())
+        && incoming().callerId == request.auth.uid
+        && request.auth.uid in incoming().allowedUids
+        && incoming().status in ['ringing', 'active']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/studentProfiles/$(incoming().calleeId));
+      allow update: if isValidId(roomId)
+        && isVerifiedUser()
+        && isValidCallRoom(incoming())
+        && incoming().callerId == existing().callerId
+        && incoming().callMode == existing().callMode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'ended' && (
+              // Action: Private voice/video call offer, answer, or hangup (participants immutable)
+              (
+                existing().callMode in ['voice', 'video']
+                && request.auth.uid in existing().allowedUids
+                && incoming().calleeId == existing().calleeId
+                && incoming().allowedUids == existing().allowedUids
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'offerSdp',
+                  'answerSdp',
+                  'status',
+                  'updatedAt'
+                ])
+              ) ||
+              // Action: Open teacher live lesson signaling
+              (
+                existing().callMode == 'lesson'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'offerSdp',
+                  'answerSdp',
+                  'status',
+                  'allowedUids',
+                  'calleeId',
+                  'calleeName',
+                  'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(roomId) && isVerifiedUser() && (
+        existing().callerId == request.auth.uid || isAdmin()
+      );
+
+      // 8. WebRTC ICE Candidates
+      match /candidates/{candidateId} {
+        allow get: if isValidId(roomId) && isValidId(candidateId) && isSignedIn() && (
+          isCallParticipant(roomId) || isAdmin()
+        );
+        allow list: if isValidId(roomId) && isSignedIn() && (
+          isCallParticipant(roomId) || isAdmin()
+        );
+        allow create: if isValidId(roomId)
+          && isValidId(candidateId)
+          && isVerifiedUser()
+          && isValidIceCandidate(incoming())
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time
+          && (isCallParticipant(roomId) || isAdmin());
+        allow update: if false;
+        allow delete: if isValidId(roomId) && isValidId(candidateId) && isVerifiedUser() && (
+          existing().senderId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    // 9. Admin-Managed Digital Library Books
+    match /libraryBooks/{bookId} {
+      allow get: if isValidId(bookId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(bookId)
+        && isAdmin()
+        && isValidLibraryBook(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookId)
+        && isAdmin()
+        && isValidLibraryBook(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'subtitle',
+          'genre',
+          'language',
+          'level',
+          'author',
+          'summary',
+          'bodyText',
+          'published',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(bookId) && isAdmin();
+    }
+
+    // 10. Admin-Managed Video Lessons
+    match /videoLessons/{videoId} {
+      allow get: if isValidId(videoId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(videoId)
+        && isAdmin()
+        && isValidVideoLesson(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(videoId)
+        && isAdmin()
+        && isValidVideoLesson(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'category',
+          'language',
+          'level',
+          'duration',
+          'instructor',
+          'videoUrl',
+          'summary',
+          'speakingExercise',
+          'published',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    // 11. Admin-Managed Online Classes Schedule
+    match /onlineClasses/{classId} {
+      allow get: if isValidId(classId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(classId)
+        && isAdmin()
+        && isValidOnlineClass(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(classId)
+        && isAdmin()
+        && isValidOnlineClass(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'teacherName',
+          'language',
+          'level',
+          'scheduleLabel',
+          'platform',
+          'published',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    // 12. Admin Announcements
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'published']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // 13. Student Enquiries -> Admin Reply
+    match /enquiries/{enquiryId} {
+      allow get: if isValidId(enquiryId) && isSignedIn() && (
+        existing().studentId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(enquiryId)
+        && isVerifiedUser()
+        && isValidEnquiry(incoming())
+        && incoming().studentId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().adminReply == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(enquiryId)
+        && isVerifiedUser()
+        && isValidEnquiry(incoming())
+        && incoming().studentId == existing().studentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().studentId == request.auth.uid
+            && existing().status == 'open'
+            && incoming().status == 'open'
+            && incoming().adminReply == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'subject',
+              'message',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Learn Swahili With Asaa",
+  "description": "Online and in-person Swahili classes with student registration, course packages, and Google Forms integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

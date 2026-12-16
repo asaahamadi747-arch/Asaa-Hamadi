@@ -1,0 +1,272 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Public non-PII student and teacher profile directory entry without private email or phone numbers.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoDataUrl": { "type": "string", "minLength": 0, "maxLength": 180000 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "role": { "type": "string", "enum": ["student", "teacher"] },
+        "learningTrack": { "type": "string", "enum": ["Swahili", "English", "Both"] },
+        "level": { "type": "string", "enum": ["Complete Beginner", "Beginner", "Intermediate", "Advanced"] },
+        "swahiliProgress": { "type": "number" },
+        "englishProgress": { "type": "number" },
+        "completedLessonsCount": { "type": "number" },
+        "quizScore": { "type": "number" },
+        "certificateEarned": { "type": "boolean" },
+        "discoverable": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "country",
+        "role",
+        "learningTrack",
+        "level",
+        "swahiliProgress",
+        "englishProgress",
+        "completedLessonsCount",
+        "quizScore",
+        "certificateEarned",
+        "discoverable",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentPrivateInfo": {
+      "title": "StudentPrivateInfo",
+      "description": "Isolated PII document containing the signed-in student email and private learning notes.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "privateGoalNote": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "1:1 or group language practice chat room metadata with bounded participant list.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "chatType": { "type": "string", "enum": ["direct", "group"] },
+        "languageFocus": { "type": "string", "enum": ["Swahili", "English", "Both"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array" },
+        "lastMessagePreview": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "chatType", "languageFocus", "createdBy", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ChatMember": {
+      "title": "ChatMember",
+      "description": "Subcollection membership document acting as Master Gate for chat messages.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["creator", "member"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "chatId", "displayName", "country", "role", "joinedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Text, compressed photo, or voice-note message inside a chat room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "messageType": { "type": "string", "enum": ["text", "image", "voice"] },
+        "text": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "mediaDataUrl": { "type": "string", "minLength": 0, "maxLength": 220000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "messageType", "text", "createdAt"]
+    },
+    "CallRoom": {
+      "title": "CallRoom",
+      "description": "WebRTC peer-to-peer voice, video, or teacher classroom call signaling document.",
+      "type": "object",
+      "properties": {
+        "callerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "callerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "calleeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "calleeName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "callMode": { "type": "string", "enum": ["voice", "video", "lesson"] },
+        "status": { "type": "string", "enum": ["ringing", "active", "ended"] },
+        "allowedUids": { "type": "array" },
+        "offerSdp": { "type": "string", "minLength": 0, "maxLength": 30000 },
+        "answerSdp": { "type": "string", "minLength": 0, "maxLength": 30000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerId", "callerName", "calleeId", "calleeName", "callMode", "status", "allowedUids", "createdAt", "updatedAt"]
+    },
+    "IceCandidateDoc": {
+      "title": "IceCandidateDoc",
+      "description": "WebRTC ICE candidate trickle entry inside a call room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateJson": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "candidateJson", "createdAt"]
+    },
+    "LibraryBookDoc": {
+      "title": "LibraryBookDoc",
+      "description": "Admin-uploaded educational book in the Digital Library.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "genre": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "language": { "type": "string", "enum": ["Swahili", "English", "Bilingual"] },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "All Levels"] },
+        "author": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "bodyText": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "genre", "language", "level", "author", "summary", "bodyText", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "VideoLessonDoc": {
+      "title": "VideoLessonDoc",
+      "description": "Admin-uploaded educational video lesson in the Video Centre.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "language": { "type": "string", "enum": ["Swahili", "English", "Bilingual"] },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "duration": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "instructor": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "videoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "speakingExercise": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "language", "level", "duration", "instructor", "summary", "speakingExercise", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "OnlineClassDoc": {
+      "title": "OnlineClassDoc",
+      "description": "Scheduled live online classroom or Zanzibar face-to-face session.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "language": { "type": "string", "enum": ["Swahili", "English", "Both"] },
+        "level": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "scheduleLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "platform": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "teacherName", "language", "level", "scheduleLabel", "platform", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AnnouncementDoc": {
+      "title": "AnnouncementDoc",
+      "description": "Platform-wide announcement posted by the Academy Admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "published", "createdBy", "createdAt"]
+    },
+    "StudentEnquiryDoc": {
+      "title": "StudentEnquiryDoc",
+      "description": "Private student question sent to Admin Dashboard for response.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["open", "answered"] },
+        "adminReply": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentName", "subject", "message", "status", "adminReply", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/StudentPrivateInfo" },
+      "description": "Trusted admin marker docs."
+    },
+    "/studentProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Public non-PII profiles for students and teachers."
+    },
+    "/studentPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/StudentPrivateInfo" },
+      "description": "Strictly private PII isolated per signed-in user."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "1:1 and group language practice chat rooms."
+    },
+    "/chats/{chatId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ChatMember" },
+      "description": "Authoritative chat room member subcollection."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages (text, photo, voice note) inside a chat room."
+    },
+    "/callRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/CallRoom" },
+      "description": "WebRTC voice, video, and teacher lesson call signaling rooms."
+    },
+    "/callRooms/{roomId}/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/IceCandidateDoc" },
+      "description": "WebRTC ICE candidates for call signaling."
+    },
+    "/libraryBooks/{bookId}": {
+      "schema": { "$ref": "#/entities/LibraryBookDoc" },
+      "description": "Admin-curated Digital Library books."
+    },
+    "/videoLessons/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoLessonDoc" },
+      "description": "Admin-curated Educational Video Centre entries."
+    },
+    "/onlineClasses/{classId}": {
+      "schema": { "$ref": "#/entities/OnlineClassDoc" },
+      "description": "Live online class schedules managed by Admin."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AnnouncementDoc" },
+      "description": "Academy announcements posted by Admin."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/StudentEnquiryDoc" },
+      "description": "Student support enquiries answered in the Admin Dashboard."
+    }
+  }
+}
