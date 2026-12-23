@@ -39,11 +39,24 @@ test('firestore.rules covers every collection declared in firebase-blueprint.jso
     'match /onlineClasses/{classId}',
     'match /announcements/{announcementId}',
     'match /enquiries/{enquiryId}',
+    'match /courses/{courseId}',
+    'match /physicalClasses/{classId}',
+    'match /learningResources/{resourceId}',
+    'match /paymentRecords/{paymentId}',
+    'match /siteConfig/{configId}',
   ];
   for (const marker of collectionMarkers) {
     assert.ok(rulesText.includes(marker), `Missing rules match block: ${marker}`);
   }
-  assert.equal(Object.keys(blueprint.firestore).length, 13);
+  assert.equal(Object.keys(blueprint.firestore).length, 18);
+  assert.match(
+    rulesText,
+    /match \/paymentRecords\/\{paymentId\}\s*\{\s*allow get: if isValidId\(paymentId\) && isAdmin\(\);\s*allow list: if isAdmin\(\);/
+  );
+  assert.match(
+    rulesText,
+    /match \/courses\/\{courseId\}[\s\S]*?allow create: if isValidId\(courseId\)\s*&& isAdmin\(\)/
+  );
 });
 
 test('Dirty Dozen #1: Unverified admin email spoof is rejected', () => {

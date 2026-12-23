@@ -124,6 +124,13 @@ export const BANK_OPTIONS = [
   'Other',
 ] as const;
 
+export const OFFICIAL_NMB_BANK_ACCOUNT = {
+  bankName: 'NMB Bank',
+  accountName: 'Asaa Ali Hamadi',
+  accountNumber: '25410016821',
+  country: 'Tanzania',
+} as const;
+
 export const PAYMENT_INSTRUCTION_CHANNELS = ['WhatsApp', 'Email'] as const;
 
 export const LIVE_VIDEO_BENEFITS = [
@@ -358,8 +365,7 @@ export function buildGoogleFormBatchUpdateRequests(): Array<Record<string, unkno
     // Section 9
     {
       title: 'Section 9: Payment Methods',
-      description:
-        'Verified payment details will be provided privately after booking confirmation. Never share your banking PIN or password.',
+      description: `Official NMB Bank transfer details — Account Name: ${OFFICIAL_NMB_BANK_ACCOUNT.accountName} | Account Number: ${OFFICIAL_NMB_BANK_ACCOUNT.accountNumber}. Other payment method instructions are shared after booking confirmation. Never share your banking PIN or password.`,
       pageBreakItem: {},
     },
     {

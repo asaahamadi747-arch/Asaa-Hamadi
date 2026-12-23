@@ -12,6 +12,8 @@ interface ZanzibarAttractionsProps {
   onBookZanzibarClass: () => void;
   compactPreview?: boolean;
   onExploreAllAttractions?: () => void;
+  studiedAttractionIds?: string[];
+  onMarkAttractionStudied?: (attractionId: string) => void;
 }
 
 export function speakSwahiliPhrase(phrase: string) {
@@ -31,6 +33,8 @@ export function ZanzibarAttractions({
   onBookZanzibarClass,
   compactPreview = false,
   onExploreAllAttractions,
+  studiedAttractionIds = [],
+  onMarkAttractionStudied,
 }: ZanzibarAttractionsProps) {
   const [selectedCategory, setSelectedCategory] = useState<AttractionCategory | 'All'>('All');
   const [activeLightbox, setActiveLightbox] = useState<ZanzibarAttraction | null>(null);
@@ -168,9 +172,16 @@ export function ZanzibarAttractions({
                   </div>
                   <button
                     type="button"
-                    onClick={() => speakSwahiliPhrase(attraction.swahiliPhrase)}
+                    onClick={() => {
+                      speakSwahiliPhrase(attraction.swahiliPhrase);
+                      onMarkAttractionStudied?.(attraction.id);
+                    }}
                     aria-label={`Pronounce Swahili phrase: ${attraction.swahiliPhrase}`}
-                    className="w-9 h-9 rounded-lg border border-[#D4E8EC] bg-[#F4FAFB] text-[#0369A1] hover:bg-[#ECFEFF] flex items-center justify-center shrink-0 cursor-pointer"
+                    className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 cursor-pointer ${
+                      studiedAttractionIds.includes(attraction.id)
+                        ? 'border-[#0D9488] bg-[#F0FDFA] text-[#0F766E]'
+                        : 'border-[#D4E8EC] bg-[#F4FAFB] text-[#0369A1] hover:bg-[#ECFEFF]'
+                    }`}
                   >
                     <Volume2 className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -255,7 +266,10 @@ export function ZanzibarAttractions({
                   </p>
                   <button
                     type="button"
-                    onClick={() => speakSwahiliPhrase(activeLightbox.swahiliPhrase)}
+                    onClick={() => {
+                      speakSwahiliPhrase(activeLightbox.swahiliPhrase);
+                      onMarkAttractionStudied?.(activeLightbox.id);
+                    }}
                     className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold text-[#0369A1] bg-white border border-[#B8DCE6] hover:bg-[#ECFEFF] rounded-lg cursor-pointer"
                   >
                     <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { BookOpen, Search, Volume2, X } from 'lucide-react';
+import { BookOpen, CheckCircle2, Circle, Search, Volume2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   filterDictionary,
@@ -13,9 +13,15 @@ import { speakSwahiliPhrase } from './ZanzibarAttractions';
 
 interface DigitalLibraryProps {
   refreshVersion?: number;
+  readBookIds?: string[];
+  onToggleBookRead?: (bookId: string) => void;
 }
 
-export function DigitalLibrary({ refreshVersion = 0 }: DigitalLibraryProps) {
+export function DigitalLibrary({
+  refreshVersion = 0,
+  readBookIds = [],
+  onToggleBookRead,
+}: DigitalLibraryProps) {
   const [selectedGenre, setSelectedGenre] = useState<LibraryGenre | 'All'>('All');
   const [dictQuery, setDictQuery] = useState('');
   const [activeBook, setActiveBook] = useState<LibraryBook | null>(null);
@@ -67,18 +73,55 @@ export function DigitalLibrary({ refreshVersion = 0 }: DigitalLibraryProps) {
       className="scroll-mt-20 border-t border-[#D4E8EC] bg-white py-14 lg:py-20"
     >
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6">
-        <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#0D9488]">
-            Digital Library · Maktaba ya Mtandaoni
-          </p>
-          <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.45rem)] font-semibold tracking-tight text-[#0F242B]">
-            Read Swahili Literature, Grammar Books, Dictionaries &amp; Proverbs Online
-          </h2>
-          <p className="mt-2.5 text-base text-[#3A545D] leading-relaxed">
-            Browse Ngonjera poetic dialogues, Tamthilia plays, classic Mashairi, Riwaya novels,
-            short stories, Swahili and English grammar guides, and our searchable bilingual
-            dictionary.
-          </p>
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#0D9488]">
+              Digital Library · Maktaba ya Mtandaoni
+            </p>
+            <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.45rem)] font-semibold tracking-tight text-[#0F242B]">
+              Read Swahili Literature, Grammar Books, Dictionaries &amp; Proverbs Online
+            </h2>
+            <p className="mt-2.5 text-base text-[#3A545D] leading-relaxed">
+              Browse Ngonjera poetic dialogues, Tamthilia plays, classic Mashairi, Riwaya novels,
+              short stories, Swahili and English grammar guides, and our searchable bilingual
+              dictionary.
+            </p>
+          </div>
+          {onToggleBookRead && (
+            <div className="bg-[#F4FAFB] border border-[#D4E8EC] rounded-xl px-4 py-3 min-w-[210px]">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="text-[#3A545D]">Reading Progress</span>
+                <span className="font-mono text-[#0D9488] tabular-nums">
+                  {allBooks.length > 0
+                    ? Math.round(
+                        (allBooks.filter((b) => readBookIds.includes(b.id)).length / allBooks.length) *
+                          100
+                      )
+                    : 0}
+                  %
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 rounded-full bg-[#E6F2F4] overflow-hidden">
+                <div
+                  className="h-full bg-[#0D9488] transition-all duration-300"
+                  style={{
+                    width: `${
+                      allBooks.length > 0
+                        ? Math.round(
+                            (allBooks.filter((b) => readBookIds.includes(b.id)).length /
+                              allBooks.length) *
+                              100
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              <p className="mt-1 text-[11px] font-mono text-[#4D6973] tabular-nums">
+                {allBooks.filter((b) => readBookIds.includes(b.id)).length} / {allBooks.length} books read
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Genre Filter Tabs */}
@@ -130,16 +173,36 @@ export function DigitalLibrary({ refreshVersion = 0 }: DigitalLibraryProps) {
                   <p className="mt-3 text-sm text-[#3A545D] leading-relaxed">{book.summary}</p>
                 </div>
 
-                <div className="pt-4 border-t border-[#D4E8EC] flex items-center justify-between gap-3">
-                  <span className="text-xs text-[#4D6973]">By {book.author}</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveBook(book)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0369A1] hover:bg-[#075985] rounded-lg cursor-pointer"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Read Online</span>
-                  </button>
+                <div className="pt-4 border-t border-[#D4E8EC] flex items-center justify-between gap-2">
+                  <span className="text-xs text-[#4D6973] truncate">By {book.author}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onToggleBookRead && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleBookRead(book.id)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold rounded-lg border cursor-pointer ${
+                          readBookIds.includes(book.id)
+                            ? 'bg-[#F0FDFA] border-[#0D9488] text-[#0F766E]'
+                            : 'bg-white border-[#D4E8EC] text-[#4D6973] hover:text-[#0369A1]'
+                        }`}
+                      >
+                        {readBookIds.includes(book.id) ? (
+                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Circle className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{readBookIds.includes(book.id) ? 'Read' : 'Done?'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveBook(book)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-[#0369A1] hover:bg-[#075985] rounded-lg cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Read</span>
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
@@ -318,6 +381,31 @@ export function DigitalLibrary({ refreshVersion = 0 }: DigitalLibraryProps) {
                 </div>
               ))}
             </div>
+
+            {onToggleBookRead && (
+              <div className="mt-6 pt-5 border-t border-[#D4E8EC] flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => onToggleBookRead(activeBook.id)}
+                  className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg border cursor-pointer ${
+                    readBookIds.includes(activeBook.id)
+                      ? 'bg-[#F0FDFA] border-[#0D9488] text-[#0F766E]'
+                      : 'bg-[#0369A1] border-[#0369A1] text-white hover:bg-[#075985]'
+                  }`}
+                >
+                  {readBookIds.includes(activeBook.id) ? (
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Circle className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>
+                    {readBookIds.includes(activeBook.id)
+                      ? 'Completed in Dashboard'
+                      : 'Mark Book as Read'}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

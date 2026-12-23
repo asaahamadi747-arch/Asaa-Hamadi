@@ -20,6 +20,9 @@ interface LanguageAcademyProps {
   onStartRegistration: () => void;
   onOpenCommunity?: () => void;
   onOpenCalls?: () => void;
+  onOpenDashboard?: () => void;
+  completedTrackIds?: string[];
+  onToggleTrackCompleted?: (trackId: string) => void;
   onQuizCompleted?: (percentage: number, passed: boolean) => void;
 }
 
@@ -54,6 +57,9 @@ export function LanguageAcademy({
   onStartRegistration,
   onOpenCommunity,
   onOpenCalls,
+  onOpenDashboard,
+  completedTrackIds = [],
+  onToggleTrackCompleted,
   onQuizCompleted,
 }: LanguageAcademyProps) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -140,6 +146,35 @@ export function LanguageAcademy({
                       </button>
                     </div>
                   ))}
+                  {onToggleTrackCompleted && (
+                    <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onToggleTrackCompleted(track.id)}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border cursor-pointer ${
+                          completedTrackIds.includes(track.id)
+                            ? 'bg-[#F0FDFA] border-[#0D9488] text-[#0F766E]'
+                            : 'bg-white border-[#B8DCE6] text-[#0369A1] hover:bg-[#ECFEFF]'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {completedTrackIds.includes(track.id)
+                            ? 'Track Completed'
+                            : 'Mark Track Practiced'}
+                        </span>
+                      </button>
+                      {onOpenDashboard && (
+                        <button
+                          type="button"
+                          onClick={onOpenDashboard}
+                          className="text-xs font-semibold text-[#0369A1] hover:underline cursor-pointer"
+                        >
+                          View Progress % →
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </article>
             ))}

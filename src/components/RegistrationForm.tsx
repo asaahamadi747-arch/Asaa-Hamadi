@@ -1,9 +1,11 @@
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   Copy,
   ExternalLink,
+  Landmark,
   RotateCcw,
   ShieldCheck,
   Trash2,
@@ -12,6 +14,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import {
   BANK_OPTIONS,
   CLASS_FORMATS,
+  OFFICIAL_NMB_BANK_ACCOUNT,
   CONTACT_METHODS,
   COURSE_PACKAGES,
   DAYS_OF_WEEK,
@@ -42,6 +45,7 @@ interface RegistrationFormProps {
   preselectedPackage: string;
   linkedFormResponderUri: string | null;
   onPackageSynced?: (pkg: string) => void;
+  onOpenDashboard?: () => void;
 }
 
 function loadSavedRegistrations(): SavedRegistration[] {
@@ -67,6 +71,7 @@ export function RegistrationForm({
   preselectedPackage,
   linkedFormResponderUri,
   onPackageSynced,
+  onOpenDashboard,
 }: RegistrationFormProps) {
   const [values, setValues] = useState<RegistrationFormValues>(() =>
     createInitialFormValues(preselectedPackage)
@@ -77,6 +82,17 @@ export function RegistrationForm({
     loadSavedRegistrations()
   );
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copiedBankNumber, setCopiedBankNumber] = useState(false);
+
+  const handleCopyBankNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(OFFICIAL_NMB_BANK_ACCOUNT.accountNumber);
+      setCopiedBankNumber(true);
+      setTimeout(() => setCopiedBankNumber(false), 2000);
+    } catch {
+      // ignore clipboard errors in restricted iframes
+    }
+  };
 
   useEffect(() => {
     if (preselectedPackage) {
@@ -231,6 +247,15 @@ export function RegistrationForm({
                 <p className="mt-3 font-display text-lg font-medium text-[#0B4F5C]">
                   Learn Swahili. Speak Confidently. Connect with the World.
                 </p>
+                {onOpenDashboard && (
+                  <button
+                    type="button"
+                    onClick={onOpenDashboard}
+                    className="mt-4 inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-lg cursor-pointer"
+                  >
+                    <span>Upload Photo &amp; Get Your Graduation ID Card (QR Code)</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -298,6 +323,41 @@ export function RegistrationForm({
                   </dd>
                 </div>
               </dl>
+              {submittedRecord.preferredBank === OFFICIAL_NMB_BANK_ACCOUNT.bankName && (
+                <div className="mt-4 p-4 rounded-xl bg-[#ECFEFF] border border-[#A5F3FC] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#0A4A63]">
+                    <Landmark className="w-4 h-4 shrink-0 mt-0.5 text-[#0369A1]" aria-hidden="true" />
+                    <div>
+                      <p className="font-semibold">
+                        Official {OFFICIAL_NMB_BANK_ACCOUNT.bankName} Transfer Account
+                      </p>
+                      <p className="mt-0.5">
+                        Name: <strong>{OFFICIAL_NMB_BANK_ACCOUNT.accountName}</strong> · Account:{' '}
+                        <strong className="font-mono select-all">
+                          {OFFICIAL_NMB_BANK_ACCOUNT.accountNumber}
+                        </strong>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyBankNumber()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#B8DCE6] text-xs font-semibold text-[#0369A1] hover:bg-[#F4FAFB] cursor-pointer"
+                  >
+                    {copiedBankNumber ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Copy Account</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-4">
@@ -1081,6 +1141,52 @@ export function RegistrationForm({
                         <span>{errors.preferredBank}</span>
                       </p>
                     )}
+
+                    {values.preferredBank === OFFICIAL_NMB_BANK_ACCOUNT.bankName && (
+                      <div
+                        data-testid="nmb-bank-details-box"
+                        className="mt-4 p-4 rounded-xl border border-[#A5F3FC] bg-[#ECFEFF] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <Landmark
+                            className="w-5 h-5 text-[#0369A1] shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <div className="text-xs sm:text-sm text-[#0A4A63]">
+                            <p className="font-semibold">
+                              Official {OFFICIAL_NMB_BANK_ACCOUNT.bankName} Account Details
+                            </p>
+                            <p className="mt-0.5">
+                              Account Name:{' '}
+                              <strong>{OFFICIAL_NMB_BANK_ACCOUNT.accountName}</strong>
+                            </p>
+                            <p className="mt-0.5">
+                              Account Number:{' '}
+                              <strong className="font-mono tracking-wide select-all">
+                                {OFFICIAL_NMB_BANK_ACCOUNT.accountNumber}
+                              </strong>
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyBankNumber()}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#B8DCE6] bg-white hover:bg-[#F4FAFB] text-xs font-semibold text-[#0369A1] cursor-pointer shrink-0"
+                        >
+                          {copiedBankNumber ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Copy Account</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </fieldset>
                 )}
 
@@ -1130,8 +1236,11 @@ export function RegistrationForm({
                     aria-hidden="true"
                   />
                   <p className="text-xs sm:text-sm text-[#354244] leading-relaxed">
-                    Verified payment details will be provided privately after booking
-                    confirmation. Never share your banking PIN or password.
+                    Official {OFFICIAL_NMB_BANK_ACCOUNT.bankName} transfer details — Account Name:{' '}
+                    <strong>{OFFICIAL_NMB_BANK_ACCOUNT.accountName}</strong>, Account Number:{' '}
+                    <strong className="font-mono">{OFFICIAL_NMB_BANK_ACCOUNT.accountNumber}</strong>
+                    . Other payment instructions are sent privately after booking confirmation.
+                    Never share your banking PIN or password.
                   </p>
                 </div>
               </div>

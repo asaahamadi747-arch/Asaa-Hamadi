@@ -19,6 +19,7 @@
         "quizScore": { "type": "number" },
         "certificateEarned": { "type": "boolean" },
         "discoverable": { "type": "boolean" },
+        "joiningCode": { "type": "string", "minLength": 0, "maxLength": 32 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -47,6 +48,8 @@
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "minLength": 3, "maxLength": 160 },
         "privateGoalNote": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "phoneCountryCode": { "type": "string", "minLength": 0, "maxLength": 8 },
+        "phoneNumber": { "type": "string", "minLength": 0, "maxLength": 32 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -213,6 +216,97 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["studentId", "studentName", "subject", "message", "status", "adminReply", "createdAt", "updatedAt"]
+    },
+    "CourseDoc": {
+      "title": "CourseDoc",
+      "description": "Admin-managed Swahili course catalog entry.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "All Levels"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "durationWeeks": { "type": "number" },
+        "priceUsd": { "type": "number" },
+        "priceTzs": { "type": "number" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "instructor": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "level", "category", "durationWeeks", "priceUsd", "priceTzs", "summary", "instructor", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PhysicalClassDoc": {
+      "title": "PhysicalClassDoc",
+      "description": "In-person Zanzibar physical class schedule managed by Admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "teacherName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "scheduleLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "capacity": { "type": "number" },
+        "level": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "location", "teacherName", "scheduleLabel", "capacity", "level", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "LearningResourceDoc": {
+      "title": "LearningResourceDoc",
+      "description": "Admin-uploaded PDF, audio, or study guide learning material.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "resourceType": { "type": "string", "enum": ["PDF", "Audio", "Book", "Ngonjera", "Tamthilia", "Mashairi", "Worksheet"] },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "All Levels"] },
+        "url": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "resourceType", "level", "description", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PaymentRecordDoc": {
+      "title": "PaymentRecordDoc",
+      "description": "Strictly admin-only payment verification and transaction record.",
+      "type": "object",
+      "properties": {
+        "studentName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "studentJoiningCode": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "packageName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "amountUsd": { "type": "number" },
+        "amountTzs": { "type": "number" },
+        "method": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "reference": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentName", "packageName", "amountUsd", "amountTzs", "method", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "SiteConfigDoc": {
+      "title": "SiteConfigDoc",
+      "description": "Admin-managed academy display and announcement configuration.",
+      "type": "object",
+      "properties": {
+        "academyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "bannerText": { "type": "string", "minLength": 0, "maxLength": 280 },
+        "supportEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "nmbAccountName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "nmbAccountNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["academyName", "tagline", "supportEmail", "nmbAccountName", "nmbAccountNumber", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -267,6 +361,26 @@
     "/enquiries/{enquiryId}": {
       "schema": { "$ref": "#/entities/StudentEnquiryDoc" },
       "description": "Student support enquiries answered in the Admin Dashboard."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/CourseDoc" },
+      "description": "Admin-managed Swahili course catalog."
+    },
+    "/physicalClasses/{classId}": {
+      "schema": { "$ref": "#/entities/PhysicalClassDoc" },
+      "description": "Admin-managed Zanzibar face-to-face physical classes."
+    },
+    "/learningResources/{resourceId}": {
+      "schema": { "$ref": "#/entities/LearningResourceDoc" },
+      "description": "Admin-managed PDF, audio, and study materials."
+    },
+    "/paymentRecords/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecordDoc" },
+      "description": "Strictly admin-only payment verification records."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfigDoc" },
+      "description": "Admin-managed academy display settings."
     }
   }
 }

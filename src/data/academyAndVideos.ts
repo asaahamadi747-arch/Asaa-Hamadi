@@ -18,6 +18,7 @@ export interface VideoLesson {
   duration: string;
   instructor: string;
   thumbnailSrc: string;
+  videoSrc?: string;
   summary: string;
   keyPhrases: Array<{ target: string; meaning: string }>;
   speakingExercise: string;
@@ -63,6 +64,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '12:40',
     instructor: 'Ustadh Asaa Hamadi',
     thumbnailSrc: '/assets/aistudio/132dd84ff1f43be062b4060babb5c63e_b7bcbacb.webp',
+    videoSrc: '/assets/videos/stone-town-greetings.mp4',
     summary:
       'Step smoothly from Habari and Hujambo to respectful coastal Shikamoo/Marahaba greetings used daily across Zanzibar and East Africa.',
     keyPhrases: [
@@ -81,6 +83,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '14:15',
     instructor: 'Amina Bakari',
     thumbnailSrc: '/assets/aistudio/0e6a794fd5ceda6762cfbba691d6ae14_330952b1.webp',
+    videoSrc: '/assets/videos/stone-town-greetings.mp4',
     summary:
       'Practice welcoming international guests, giving directions around historic towns, and answering follow-up questions in calm, confident English.',
     keyPhrases: [
@@ -99,6 +102,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '10:25',
     instructor: 'Ustadh Asaa Hamadi',
     thumbnailSrc: '/assets/aistudio/2567041538394bf1bf7e4506db8a8359_ce7ffb03.webp',
+    videoSrc: '/assets/videos/zanzibar-ocean-dhows.mp4',
     summary:
       'Unlock Zanzibar’s melodic syllable stress—always on the second-to-last syllable—and articulate coastal consonants without hesitation.',
     keyPhrases: [
@@ -117,6 +121,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '11:50',
     instructor: 'Amina Bakari',
     thumbnailSrc: '/assets/aistudio/f286f501d548bd7512f7d0f181334aba_fa3d2078.webp',
+    videoSrc: '/assets/videos/zanzibar-ocean-dhows.mp4',
     summary:
       'Compare short vs. long English vowels (ship vs. sheep) and practice smooth connected phrasing so your speech flows effortlessly.',
     keyPhrases: [
@@ -134,6 +139,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '15:05',
     instructor: 'Ustadh Asaa Hamadi',
     thumbnailSrc: '/assets/aistudio/e63ebf8a77546be80082e3d27d9c8194_0d5a1dcf.webp',
+    videoSrc: '/assets/videos/swahili-market-culture.mp4',
     summary:
       'Real market dialogue covering asking prices, requesting fresh spices, counting in Tanzanian Shillings, and saying thank you warmly.',
     keyPhrases: [
@@ -152,6 +158,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '16:30',
     instructor: 'Ustadh Asaa Hamadi',
     thumbnailSrc: '/assets/aistudio/29eed5107a69b1e6c12daa79c535adca_56451208.webp',
+    videoSrc: '/assets/videos/swahili-market-culture.mp4',
     summary:
       'Build complete past, present, future, and perfect sentences in minutes using clean modular building blocks.',
     keyPhrases: [
@@ -170,6 +177,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '09:45',
     instructor: 'Ustadh Asaa Hamadi',
     thumbnailSrc: '/assets/aistudio/8bbbd229e6fbfb3d18bd068ccacec6ef_dda98098.webp',
+    videoSrc: '/assets/videos/coastal-safari-vocab.mp4',
     summary:
       'Learn high-value travel and nature words you will use on Zanzibar beaches, dhow trips, and sandbanks.',
     keyPhrases: [
@@ -188,6 +196,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '13:20',
     instructor: 'Amina Bakari & Asaa Hamadi',
     thumbnailSrc: '/assets/aistudio/9e1661d4ebf2a29dd21787819f241271_557d5fda.webp',
+    videoSrc: '/assets/videos/coastal-safari-vocab.mp4',
     summary:
       'Listen carefully to natural coastal dialogues at two speeds, repeat verbatim during silent pauses, and verify tone accuracy.',
     keyPhrases: [
@@ -205,6 +214,7 @@ export const VIDEO_LESSONS: VideoLesson[] = [
     duration: '18:10',
     instructor: 'Ustadh Asaa Hamadi',
     thumbnailSrc: '/assets/aistudio/004467ae67b0553cb799d377e22c49ec_0e5e7011.webp',
+    videoSrc: '/assets/videos/swahili-market-culture.mp4',
     summary:
       'Explore the heritage of Ngome Kongwe, carved Zanzibari doors, tea traditions, and why respectful language opens every door in coastal culture.',
     keyPhrases: [

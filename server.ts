@@ -6,6 +6,16 @@ import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
+  AiRateLimiter,
+  buildSystemInstruction,
+  detectUnsafePrompt,
+  hashClientKey,
+  isAllowedAiOrigin,
+  sanitizeAiOutput,
+  validateAiRequestPayload,
+} from './server/aiGuard';
+import { getServerGeminiClient } from './server/geminiClient';
+import {
   isSafeDataAudio,
   isSafeDataImage,
   isSafeMediaUrl,
@@ -121,8 +131,178 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
 
 async function startServer() {
   const app = express();
+  const aiRateLimiter = new AiRateLimiter(15, 60_000);
+
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '4mb' }));
+  app.disable('x-powered-by');
+
+  // Baseline HTTP security headers (iframe-friendly: omit X-Frame-Options)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+    next();
+  });
+
+  const defaultJsonParser = express.json({ limit: '4mb' });
+  app.use((req, res, next) => {
+    if (req.path === '/api/ai/assist') {
+      next();
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
+
+  // --- Protected AI Learning Assistant Route (Server-Side Gemini Interactions API) ---
+
+  app.post('/api/ai/assist', express.json({ limit: '32kb' }), async (req, res) => {
+    const allowedOrigin = isAllowedAiOrigin({
+      origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
+      host: typeof req.headers.host === 'string' ? req.headers.host : undefined,
+      forwardedHost:
+        typeof req.headers['x-forwarded-host'] === 'string'
+          ? req.headers['x-forwarded-host']
+          : undefined,
+      requestedWith:
+        typeof req.headers['x-requested-with'] === 'string'
+          ? req.headers['x-requested-with']
+          : undefined,
+    });
+    if (!allowedOrigin) {
+      res.status(403).json({ error: 'Invalid request origin.' });
+      return;
+    }
+
+    const clientIp =
+      (typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
+        : undefined) ||
+      req.ip ||
+      'unknown';
+    const rate = aiRateLimiter.check(hashClientKey(clientIp));
+    res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: `Too many questions sent. Please wait ${rate.retryAfterSec} seconds and try again.`,
+        code: 'rate_limited',
+      });
+      return;
+    }
+
+    const validated = validateAiRequestPayload(req.body);
+    if (!validated.ok) {
+      res.status(400).json({ error: validated.error, code: 'invalid_input' });
+      return;
+    }
+
+    const { mode, language, prompt, history } = validated.value;
+
+    const safety = detectUnsafePrompt(prompt);
+    if (safety.unsafe) {
+      res.json({
+        reply:
+          language === 'sw'
+            ? 'Samahani, kwa sababu za ulinzi wa mfumo siwezi kujibu ombi hilo. Tafadhali uliza swali la kujifunza Kiswahili, Kiingereza, utamaduni wa Zanzibar, au kozi za Asaa.'
+            : 'Sorry, for system safety I cannot process that request. Please ask a question about learning Swahili, English, Zanzibar culture, or Asaa classes.',
+        mode,
+        guarded: true,
+      });
+      return;
+    }
+
+    const ai = getServerGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error:
+          'The AI Tutor is temporarily unavailable because the server API key is not configured yet. Please check Settings > Secrets or message Teacher Asaa in Ask Asaa chat.',
+        code: 'service_unconfigured',
+      });
+      return;
+    }
+
+    const systemInstruction = buildSystemInstruction(mode, language);
+
+    const replayInput = [
+      ...history.map((turn) =>
+        turn.role === 'user'
+          ? {
+              type: 'user_input' as const,
+              content: [{ type: 'text' as const, text: turn.text }],
+            }
+          : {
+              type: 'model_output' as const,
+              content: [{ type: 'text' as const, text: turn.text }],
+            }
+      ),
+      {
+        type: 'user_input' as const,
+        content: [{ type: 'text' as const, text: `<learner_message>\n${prompt}\n</learner_message>` }],
+      },
+    ];
+
+    try {
+      const interactionPromise = ai.interactions.create({
+        model: 'gemini-helium',
+        input: history.length > 0 ? replayInput : `<learner_message>\n${prompt}\n</learner_message>`,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      });
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('timeout')), 25_000);
+      });
+
+      const interaction = await Promise.race([interactionPromise, timeoutPromise]);
+      const rawReply = interaction.output_text?.trim() || '';
+      const safeReply = sanitizeAiOutput(rawReply);
+
+      if (!safeReply) {
+        res.status(502).json({
+          error: 'Could not generate a response right now. Please try asking in a slightly different way.',
+          code: 'empty_response',
+        });
+        return;
+      }
+
+      res.json({
+        reply: safeReply,
+        mode,
+        guarded: false,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      const status = (err as { status?: number })?.status;
+      if (msg === 'timeout') {
+        res.status(504).json({
+          error: 'The AI Tutor took too long to respond. Please try a shorter question.',
+          code: 'timeout',
+        });
+        return;
+      }
+      if (status === 429 || /RESOURCE_EXHAUSTED|429/i.test(msg)) {
+        res.status(429).json({
+          error: 'AI quota is temporarily busy. Please try again in a moment or ask Teacher Asaa directly.',
+          code: 'quota_exceeded',
+        });
+        return;
+      }
+      if (status === 400 || status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/i.test(msg)) {
+        res.status(503).json({
+          error: 'AI service credentials need attention in Settings > Secrets. Please ask Teacher Asaa directly meanwhile.',
+          code: 'auth_error',
+        });
+        return;
+      }
+      console.error('[ai/assist] upstream failure:', status || msg.slice(0, 120));
+      res.status(502).json({
+        error: 'The AI Tutor could not connect right now. Please try again shortly.',
+        code: 'upstream_error',
+      });
+    }
+  });
 
   // --- Auth & Student Account Routes ---
 
@@ -727,6 +907,24 @@ async function startServer() {
 
   server.on('upgrade', (request, socket, head) => {
     if (request.url?.startsWith('/ws')) {
+      const origin = typeof request.headers.origin === 'string' ? request.headers.origin : undefined;
+      const host =
+        (typeof request.headers['x-forwarded-host'] === 'string'
+          ? request.headers['x-forwarded-host']
+          : undefined) || request.headers.host;
+      if (origin && host) {
+        try {
+          if (new URL(origin).host !== host) {
+            socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+            socket.destroy();
+            return;
+          }
+        } catch {
+          socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+      }
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit('connection', ws, request);
       });

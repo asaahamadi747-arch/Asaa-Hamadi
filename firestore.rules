@@ -79,6 +79,7 @@ service cloud.firestore {
         'quizScore',
         'certificateEarned',
         'discoverable',
+        'joiningCode',
         'createdAt',
         'updatedAt'
       ])
@@ -87,6 +88,7 @@ service cloud.firestore {
       && (!('photoDataUrl' in data) || isStr(data.photoDataUrl, 0, 180000))
       && isStr(data.country, 1, 80)
       && (!('bio' in data) || isStr(data.bio, 0, 400))
+      && (!('joiningCode' in data) || isStr(data.joiningCode, 0, 32))
       && data.role in ['student', 'teacher']
       && data.learningTrack in ['Swahili', 'English', 'Both']
       && data.level in ['Complete Beginner', 'Beginner', 'Intermediate', 'Advanced']
@@ -102,10 +104,12 @@ service cloud.firestore {
 
     function isValidStudentPrivate(data) {
       return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'privateGoalNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'privateGoalNote', 'phoneCountryCode', 'phoneNumber', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && isStr(data.email, 3, 160)
         && (!('privateGoalNote' in data) || isStr(data.privateGoalNote, 0, 500))
+        && (!('phoneCountryCode' in data) || isStr(data.phoneCountryCode, 0, 8))
+        && (!('phoneNumber' in data) || isStr(data.phoneNumber, 0, 32))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -375,6 +379,107 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
+    function isValidCourse(data) {
+      return data.keys().hasAll([
+        'title', 'level', 'category', 'durationWeeks', 'priceUsd', 'priceTzs',
+        'summary', 'instructor', 'published', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'level', 'category', 'durationWeeks', 'priceUsd', 'priceTzs',
+        'summary', 'instructor', 'published', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && isStr(data.title, 1, 100)
+      && data.level in ['Beginner', 'Intermediate', 'Advanced', 'All Levels']
+      && isStr(data.category, 1, 60)
+      && data.durationWeeks is number && data.durationWeeks >= 1 && data.durationWeeks <= 104
+      && data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 100000
+      && data.priceTzs is number && data.priceTzs >= 0 && data.priceTzs <= 500000000
+      && isStr(data.summary, 1, 600)
+      && isStr(data.instructor, 1, 80)
+      && data.published is bool
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPhysicalClass(data) {
+      return data.keys().hasAll([
+        'title', 'location', 'teacherName', 'scheduleLabel', 'capacity',
+        'level', 'published', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'location', 'teacherName', 'scheduleLabel', 'capacity',
+        'level', 'published', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && isStr(data.title, 1, 120)
+      && isStr(data.location, 1, 120)
+      && isStr(data.teacherName, 1, 80)
+      && isStr(data.scheduleLabel, 1, 120)
+      && data.capacity is number && data.capacity >= 1 && data.capacity <= 500
+      && isStr(data.level, 1, 50)
+      && data.published is bool
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLearningResource(data) {
+      return data.keys().hasAll([
+        'title', 'resourceType', 'level', 'description',
+        'published', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'title', 'resourceType', 'level', 'url', 'description',
+        'published', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && isStr(data.title, 1, 120)
+      && data.resourceType in ['PDF', 'Audio', 'Book', 'Ngonjera', 'Tamthilia', 'Mashairi', 'Worksheet']
+      && data.level in ['Beginner', 'Intermediate', 'Advanced', 'All Levels']
+      && (!('url' in data) || isStr(data.url, 0, 500))
+      && isStr(data.description, 1, 600)
+      && data.published is bool
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.keys().hasAll([
+        'studentName', 'packageName', 'amountUsd', 'amountTzs',
+        'method', 'status', 'createdBy', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'studentName', 'studentJoiningCode', 'packageName', 'amountUsd', 'amountTzs',
+        'method', 'reference', 'status', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+      ])
+      && isStr(data.studentName, 1, 80)
+      && (!('studentJoiningCode' in data) || isStr(data.studentJoiningCode, 0, 32))
+      && isStr(data.packageName, 1, 80)
+      && data.amountUsd is number && data.amountUsd >= 0 && data.amountUsd <= 100000
+      && data.amountTzs is number && data.amountTzs >= 0 && data.amountTzs <= 500000000
+      && isStr(data.method, 1, 50)
+      && (!('reference' in data) || isStr(data.reference, 0, 80))
+      && data.status in ['pending', 'verified', 'rejected']
+      && (!('notes' in data) || isStr(data.notes, 0, 300))
+      && isValidId(data.createdBy)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+        'academyName', 'tagline', 'supportEmail',
+        'nmbAccountName', 'nmbAccountNumber', 'updatedBy', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'academyName', 'tagline', 'bannerText', 'supportEmail',
+        'nmbAccountName', 'nmbAccountNumber', 'updatedBy', 'updatedAt'
+      ])
+      && isStr(data.academyName, 1, 100)
+      && isStr(data.tagline, 1, 200)
+      && (!('bannerText' in data) || isStr(data.bannerText, 0, 280))
+      && isStr(data.supportEmail, 3, 160)
+      && isStr(data.nmbAccountName, 1, 80)
+      && isStr(data.nmbAccountNumber, 1, 40)
+      && isValidId(data.updatedBy)
+      && data.updatedAt is timestamp;
+    }
+
     // ---------------------------------------------------------
     // Relational Helper Functions (Master Gates)
     // ---------------------------------------------------------
@@ -447,6 +552,7 @@ service cloud.firestore {
               'quizScore',
               'certificateEarned',
               'discoverable',
+              'joiningCode',
               'updatedAt'
             ])
           )
@@ -478,6 +584,8 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'email',
               'privateGoalNote',
+              'phoneCountryCode',
+              'phoneNumber',
               'updatedAt'
             ])
           )
@@ -814,6 +922,99 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(enquiryId) && isAdmin();
+    }
+
+    // 14. Admin-Managed Courses Catalog
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(courseId)
+        && isAdmin()
+        && isValidCourse(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(courseId)
+        && isAdmin()
+        && isValidCourse(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(courseId) && isAdmin();
+    }
+
+    // 15. Admin-Managed Physical Zanzibar Classes
+    match /physicalClasses/{classId} {
+      allow get: if isValidId(classId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(classId)
+        && isAdmin()
+        && isValidPhysicalClass(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(classId)
+        && isAdmin()
+        && isValidPhysicalClass(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    // 16. Admin-Managed Learning Resources (PDFs, Audio, Worksheets)
+    match /learningResources/{resourceId} {
+      allow get: if isValidId(resourceId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(resourceId)
+        && isAdmin()
+        && isValidLearningResource(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(resourceId)
+        && isAdmin()
+        && isValidLearningResource(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(resourceId) && isAdmin();
+    }
+
+    // 17. Strictly Admin-Only Payment Records & Verification
+    match /paymentRecords/{paymentId} {
+      allow get: if isValidId(paymentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(paymentId)
+        && isAdmin()
+        && isValidPaymentRecord(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(paymentId)
+        && isAdmin()
+        && isValidPaymentRecord(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    // 18. Academy Site Configuration
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create: if isValidId(configId)
+        && isAdmin()
+        && isValidSiteConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId)
+        && isAdmin()
+        && isValidSiteConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }

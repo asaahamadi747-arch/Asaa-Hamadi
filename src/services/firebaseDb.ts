@@ -142,6 +142,7 @@ export interface StudentProfileDoc {
   quizScore: number;
   certificateEarned: boolean;
   discoverable: boolean;
+  joiningCode?: string;
   createdAt?: Timestamp | unknown;
   updatedAt?: Timestamp | unknown;
 }
@@ -150,6 +151,8 @@ export interface StudentPrivateDoc {
   uid: string;
   email: string;
   privateGoalNote?: string;
+  phoneCountryCode?: string;
+  phoneNumber?: string;
   createdAt?: Timestamp | unknown;
   updatedAt?: Timestamp | unknown;
 }
@@ -344,9 +347,11 @@ export async function updateMyStudentProfile(
       | 'quizScore'
       | 'certificateEarned'
       | 'discoverable'
+      | 'joiningCode'
     >
   >,
-  privateGoalNote?: string
+  privateGoalNote?: string,
+  privatePhone?: { phoneCountryCode: string; phoneNumber: string }
 ): Promise<void> {
   const path = `studentProfiles/${uid}`;
   try {
@@ -367,14 +372,20 @@ export async function updateMyStudentProfile(
       cleanPayload.quizScore = Math.max(0, Math.min(100, Math.round(updates.quizScore)));
     if (updates.certificateEarned !== undefined) cleanPayload.certificateEarned = updates.certificateEarned;
     if (updates.discoverable !== undefined) cleanPayload.discoverable = updates.discoverable;
+    if (updates.joiningCode !== undefined) cleanPayload.joiningCode = updates.joiningCode.trim().slice(0, 32);
 
     await updateDoc(doc(db, 'studentProfiles', uid), cleanPayload);
 
-    if (privateGoalNote !== undefined) {
-      await updateDoc(doc(db, 'studentPrivate', uid), {
-        privateGoalNote: privateGoalNote.trim().slice(0, 500),
-        updatedAt: serverTimestamp(),
-      });
+    if (privateGoalNote !== undefined || privatePhone !== undefined) {
+      const privatePayload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (privateGoalNote !== undefined) {
+        privatePayload.privateGoalNote = privateGoalNote.trim().slice(0, 500);
+      }
+      if (privatePhone !== undefined) {
+        privatePayload.phoneCountryCode = privatePhone.phoneCountryCode.trim().slice(0, 8);
+        privatePayload.phoneNumber = privatePhone.phoneNumber.trim().slice(0, 32);
+      }
+      await updateDoc(doc(db, 'studentPrivate', uid), privatePayload);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
@@ -789,7 +800,16 @@ export async function adminCreateLibraryBook(
 }
 
 export async function adminDeleteDoc(
-  collectionName: 'libraryBooks' | 'videoLessons' | 'onlineClasses' | 'announcements' | 'enquiries',
+  collectionName:
+    | 'libraryBooks'
+    | 'videoLessons'
+    | 'onlineClasses'
+    | 'announcements'
+    | 'enquiries'
+    | 'courses'
+    | 'physicalClasses'
+    | 'learningResources'
+    | 'paymentRecords',
   id: string
 ): Promise<void> {
   try {
@@ -864,6 +884,49 @@ export async function adminCreateAnnouncement(
   }
 }
 
+export function subscribeMyEnquiries(
+  studentId: string,
+  onData: (items: StudentEnquiryDoc[]) => void
+) {
+  const q = query(
+    collection(db, 'enquiries'),
+    where('studentId', '==', studentId),
+    limit(40)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<StudentEnquiryDoc, 'id'>),
+      }));
+      onData(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'enquiries');
+    }
+  );
+}
+
+export function subscribeAllEnquiries(
+  onData: (items: StudentEnquiryDoc[]) => void
+) {
+  const q = query(collection(db, 'enquiries'), limit(60));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<StudentEnquiryDoc, 'id'>),
+      }));
+      onData(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, 'enquiries');
+    }
+  );
+}
+
 export async function adminFetchAllEnquiries(): Promise<StudentEnquiryDoc[]> {
   try {
     const snap = await getDocs(query(collection(db, 'enquiries'), limit(60)));
@@ -884,3 +947,267 @@ export async function adminReplyToEnquiry(enquiryId: string, adminReply: string)
     handleFirestoreError(error, OperationType.UPDATE, `enquiries/${enquiryId}`);
   }
 }
+
+// ---------------------------------------------------------
+// Extended Admin SaaS Dashboard Modules
+// ---------------------------------------------------------
+export interface CourseDoc {
+  id: string;
+  title: string;
+  level: 'Beginner' | 'Intermediate' | 'Advanced' | 'All Levels';
+  category: string;
+  durationWeeks: number;
+  priceUsd: number;
+  priceTzs: number;
+  summary: string;
+  instructor: string;
+  published: boolean;
+  createdBy: string;
+}
+
+export interface PhysicalClassDoc {
+  id: string;
+  title: string;
+  location: string;
+  teacherName: string;
+  scheduleLabel: string;
+  capacity: number;
+  level: string;
+  published: boolean;
+  createdBy: string;
+}
+
+export interface LearningResourceDoc {
+  id: string;
+  title: string;
+  resourceType: 'PDF' | 'Audio' | 'Book' | 'Ngonjera' | 'Tamthilia' | 'Mashairi' | 'Worksheet';
+  level: 'Beginner' | 'Intermediate' | 'Advanced' | 'All Levels';
+  url?: string;
+  description: string;
+  published: boolean;
+  createdBy: string;
+}
+
+export interface PaymentRecordDoc {
+  id: string;
+  studentName: string;
+  studentJoiningCode?: string;
+  packageName: string;
+  amountUsd: number;
+  amountTzs: number;
+  method: string;
+  reference?: string;
+  status: 'pending' | 'verified' | 'rejected';
+  notes?: string;
+  createdBy: string;
+}
+
+export interface SiteConfigDoc {
+  academyName: string;
+  tagline: string;
+  bannerText?: string;
+  supportEmail: string;
+  nmbAccountName: string;
+  nmbAccountNumber: string;
+  updatedBy: string;
+}
+
+export async function adminToggleStudentCertificate(
+  uid: string,
+  certificateEarned: boolean
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'studentProfiles', uid), {
+      certificateEarned,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `studentProfiles/${uid}`);
+  }
+}
+
+export async function adminFetchCourses(): Promise<CourseDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'courses'), limit(60)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CourseDoc, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'courses');
+  }
+}
+
+export async function adminCreateCourse(
+  createdBy: string,
+  course: Omit<CourseDoc, 'id' | 'createdBy' | 'published'>
+): Promise<void> {
+  try {
+    await addDoc(collection(db, 'courses'), {
+      title: course.title.trim().slice(0, 100),
+      level: course.level,
+      category: course.category.trim().slice(0, 60),
+      durationWeeks: Math.max(1, Math.min(104, Math.round(course.durationWeeks))),
+      priceUsd: Math.max(0, Math.min(100000, Number(course.priceUsd))),
+      priceTzs: Math.max(0, Math.min(500000000, Math.round(Number(course.priceTzs)))),
+      summary: course.summary.trim().slice(0, 600),
+      instructor: course.instructor.trim().slice(0, 80),
+      published: true,
+      createdBy,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'courses');
+  }
+}
+
+export async function adminFetchPhysicalClasses(): Promise<PhysicalClassDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'physicalClasses'), limit(40)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PhysicalClassDoc, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'physicalClasses');
+  }
+}
+
+export async function adminCreatePhysicalClass(
+  createdBy: string,
+  cls: Omit<PhysicalClassDoc, 'id' | 'createdBy' | 'published'>
+): Promise<void> {
+  try {
+    await addDoc(collection(db, 'physicalClasses'), {
+      title: cls.title.trim().slice(0, 120),
+      location: cls.location.trim().slice(0, 120),
+      teacherName: cls.teacherName.trim().slice(0, 80),
+      scheduleLabel: cls.scheduleLabel.trim().slice(0, 120),
+      capacity: Math.max(1, Math.min(500, Math.round(Number(cls.capacity)))),
+      level: cls.level.trim().slice(0, 50),
+      published: true,
+      createdBy,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'physicalClasses');
+  }
+}
+
+export async function adminFetchLearningResources(): Promise<LearningResourceDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'learningResources'), limit(80)));
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<LearningResourceDoc, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'learningResources');
+  }
+}
+
+export async function adminCreateLearningResource(
+  createdBy: string,
+  res: Omit<LearningResourceDoc, 'id' | 'createdBy' | 'published'>
+): Promise<void> {
+  try {
+    await addDoc(collection(db, 'learningResources'), {
+      title: res.title.trim().slice(0, 120),
+      resourceType: res.resourceType,
+      level: res.level,
+      url: (res.url || '').trim().slice(0, 500),
+      description: res.description.trim().slice(0, 600),
+      published: true,
+      createdBy,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'learningResources');
+  }
+}
+
+export async function adminFetchPayments(): Promise<PaymentRecordDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'paymentRecords'), limit(100)));
+    return snap.docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<PaymentRecordDoc, 'id'>),
+    }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'paymentRecords');
+  }
+}
+
+export async function adminCreatePaymentRecord(
+  createdBy: string,
+  payment: Omit<PaymentRecordDoc, 'id' | 'createdBy'>
+): Promise<void> {
+  try {
+    await addDoc(collection(db, 'paymentRecords'), {
+      studentName: payment.studentName.trim().slice(0, 80),
+      studentJoiningCode: (payment.studentJoiningCode || '').trim().slice(0, 32),
+      packageName: payment.packageName.trim().slice(0, 80),
+      amountUsd: Math.max(0, Math.min(100000, Number(payment.amountUsd))),
+      amountTzs: Math.max(0, Math.min(500000000, Math.round(Number(payment.amountTzs)))),
+      method: payment.method.trim().slice(0, 50),
+      reference: (payment.reference || '').trim().slice(0, 80),
+      status: payment.status,
+      notes: (payment.notes || '').trim().slice(0, 300),
+      createdBy,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'paymentRecords');
+  }
+}
+
+export async function adminUpdatePaymentStatus(
+  paymentId: string,
+  status: 'pending' | 'verified' | 'rejected'
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'paymentRecords', paymentId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `paymentRecords/${paymentId}`);
+  }
+}
+
+export async function adminFetchActiveCalls(): Promise<CallRoomDoc[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'callRooms'), limit(30)));
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CallRoomDoc, 'id'>) }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'callRooms');
+  }
+}
+
+export async function fetchSiteConfig(): Promise<SiteConfigDoc | null> {
+  try {
+    const snap = await getDoc(doc(db, 'siteConfig', 'default'));
+    return snap.exists() ? (snap.data() as SiteConfigDoc) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function adminSaveSiteConfig(
+  updatedBy: string,
+  cfg: Omit<SiteConfigDoc, 'updatedBy'>
+): Promise<void> {
+  try {
+    await setDoc(doc(db, 'siteConfig', 'default'), {
+      academyName: cfg.academyName.trim().slice(0, 100),
+      tagline: cfg.tagline.trim().slice(0, 200),
+      bannerText: (cfg.bannerText || '').trim().slice(0, 280),
+      supportEmail: cfg.supportEmail.trim().slice(0, 160),
+      nmbAccountName: cfg.nmbAccountName.trim().slice(0, 80),
+      nmbAccountNumber: cfg.nmbAccountNumber.trim().slice(0, 40),
+      updatedBy,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'siteConfig/default');
+  }
+}
+

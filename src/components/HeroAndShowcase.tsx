@@ -1,8 +1,9 @@
-import { ArrowRight, Check, Compass, Globe, MapPin, MessageSquare, Video } from 'lucide-react';
+import { ArrowRight, Check, Compass, Copy, Globe, Landmark, MapPin, MessageSquare, Video } from 'lucide-react';
 import { useState } from 'react';
 import {
   COURSE_PACKAGES,
   LIVE_VIDEO_BENEFITS,
+  OFFICIAL_NMB_BANK_ACCOUNT,
   ONLINE_PLATFORMS,
 } from '../utils/formSchema';
 
@@ -51,6 +52,18 @@ export function HeroAndShowcase({
   onStartRegistration,
   onExploreAttractions,
 }: HeroAndShowcaseProps) {
+  const [copiedAccount, setCopiedAccount] = useState(false);
+
+  const handleCopyAccount = async () => {
+    try {
+      await navigator.clipboard.writeText(OFFICIAL_NMB_BANK_ACCOUNT.accountNumber);
+      setCopiedAccount(true);
+      setTimeout(() => setCopiedAccount(false), 2000);
+    } catch {
+      // ignore clipboard restriction inside embedded iframes
+    }
+  };
+
   return (
     <div id="top">
       {/* Hero Section */}
@@ -333,6 +346,58 @@ export function HeroAndShowcase({
                 </div>
               );
             })}
+          </div>
+
+          {/* Official NMB Bank Payment Details */}
+          <div
+            data-testid="official-bank-card"
+            className="mt-8 rounded-xl border border-[#B8DCE6] bg-white p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4"
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-lg bg-[#ECFEFF] border border-[#A5F3FC] text-[#0369A1] flex items-center justify-center shrink-0">
+                <Landmark className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0D9488]">
+                  Official Bank Transfer · {OFFICIAL_NMB_BANK_ACCOUNT.bankName}
+                </p>
+                <p className="text-sm sm:text-base font-semibold text-[#0F242B]">
+                  {OFFICIAL_NMB_BANK_ACCOUNT.accountName}
+                </p>
+                <p className="text-xs text-[#4D6973]">
+                  Never share your banking PIN or password. Send your payment receipt via Ask Asaa
+                  chat or WhatsApp after transfer.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0 md:pl-4 md:border-l md:border-[#E6F2F4]">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-[#4D6973]">
+                  Account Number
+                </p>
+                <p className="font-mono text-lg font-semibold text-[#0F242B] tracking-wide tabular-nums select-all">
+                  {OFFICIAL_NMB_BANK_ACCOUNT.accountNumber}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopyAccount()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#B8DCE6] bg-[#F4FAFB] hover:bg-[#ECFEFF] text-xs font-semibold text-[#0369A1] cursor-pointer min-h-[38px]"
+              >
+                {copiedAccount ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copy Number</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </section>

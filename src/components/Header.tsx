@@ -1,11 +1,12 @@
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 
-export type ActiveView = 'portal' | 'community' | 'calls' | 'admin' | 'forms';
+export type ActiveView = 'portal' | 'dashboard' | 'ai' | 'community' | 'calls' | 'admin' | 'forms';
 
 interface HeaderProps {
   activeView: ActiveView;
   isAdmin: boolean;
+  overallProgressPct?: number;
   onNavigateSection: (sectionId: string) => void;
   onSwitchView: (view: ActiveView) => void;
   onStartRegistration: () => void;
@@ -14,6 +15,7 @@ interface HeaderProps {
 export function Header({
   activeView,
   isAdmin,
+  overallProgressPct,
   onNavigateSection,
   onSwitchView,
   onStartRegistration,
@@ -43,21 +45,34 @@ export function Header({
         {/* Zone 2: Clean single-line navigation links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-4 text-[13px] font-medium text-[#3A545D]"
+          className="hidden lg:flex items-center gap-3.5 text-[13px] font-medium text-[#3A545D]"
         >
+          <button
+            type="button"
+            onClick={() => onSwitchView('dashboard')}
+            aria-current={activeView === 'dashboard' ? 'page' : undefined}
+            className={`hover:text-[#0369A1] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 ${
+              activeView === 'dashboard' ? 'text-[#0369A1] font-semibold underline' : ''
+            }`}
+          >
+            Dashboard{typeof overallProgressPct === 'number' && overallProgressPct > 0 ? ` (${overallProgressPct}%)` : ''}
+          </button>
+          <button
+            type="button"
+            onClick={() => onSwitchView('ai')}
+            aria-current={activeView === 'ai' ? 'page' : undefined}
+            className={`hover:text-[#0D9488] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2 font-semibold ${
+              activeView === 'ai' ? 'text-[#0D9488] underline' : 'text-[#0369A1]'
+            }`}
+          >
+            AI Tutor
+          </button>
           <button
             type="button"
             onClick={() => onNavigateSection('zanzibar-attractions')}
             className="hover:text-[#0369A1] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
           >
             Attractions
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigateSection('language-academy')}
-            className="hover:text-[#0369A1] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer py-2"
-          >
-            Academy
           </button>
           <button
             type="button"
@@ -81,7 +96,7 @@ export function Header({
               activeView === 'community' ? 'text-[#0369A1] font-semibold underline' : ''
             }`}
           >
-            Community &amp; Chat
+            Chat &amp; Profile
           </button>
           <button
             type="button"
@@ -91,7 +106,7 @@ export function Header({
               activeView === 'calls' ? 'text-[#0369A1] font-semibold underline' : ''
             }`}
           >
-            Voice &amp; Video
+            Calls
           </button>
           <button
             type="button"
@@ -101,7 +116,7 @@ export function Header({
               activeView === 'forms' ? 'text-[#0369A1] font-semibold underline' : ''
             }`}
           >
-            Google Forms
+            Forms
           </button>
           {isAdmin && (
             <button
@@ -144,6 +159,20 @@ export function Header({
           aria-label="Mobile navigation"
           className="lg:hidden border-t border-[#D4E8EC] bg-white px-4 py-4 flex flex-col gap-1.5"
         >
+          <button
+            type="button"
+            onClick={() => handleLinkClick(() => onSwitchView('dashboard'))}
+            className="w-full text-left px-3 py-2.5 text-sm font-semibold text-[#0369A1] hover:bg-[#F4FAFB] rounded-lg cursor-pointer"
+          >
+            My Dashboard &amp; Progress
+          </button>
+          <button
+            type="button"
+            onClick={() => handleLinkClick(() => onSwitchView('ai'))}
+            className="w-full text-left px-3 py-2.5 text-sm font-semibold text-[#0D9488] hover:bg-[#F0FDFA] rounded-lg cursor-pointer"
+          >
+            AI Tutor (Kiswahili &amp; English)
+          </button>
           <button
             type="button"
             onClick={() => handleLinkClick(() => onNavigateSection('zanzibar-attractions'))}
